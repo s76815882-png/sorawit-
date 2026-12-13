@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>รายการยืม-คืน (Borrow)</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Sarabun", sans-serif;
+      background-color: #f4f6f9;
+      color: #1f2937;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: #111827;
+    }
+
+    .count-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #1d4ed8;
+      background-color: #dbeafe;
+      border-radius: 999px;
+    }
+
+    .btn-reload {
+      padding: 8px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: #2563eb;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-reload:hover {
+      background-color: #1d4ed8;
+    }
+
+    .btn-reload:disabled {
+      background-color: #93c5fd;
+      cursor: not-allowed;
+    }
+
+    /* แผงแสดง Error */
+    .error-panel {
+      display: none;
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background-color: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 5px solid #dc2626;
+      border-radius: 8px;
+      color: #991b1b;
+    }
+
+    .error-panel.visible {
+      display: block;
+    }
+
+    .error-title {
+      font-weight: 700;
+      margin: 0 0 6px 0;
+      font-size: 0.95rem;
+    }
+
+    .error-detail {
+      margin: 0;
+      font-size: 0.875rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background-color: #fee2e2;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+
+    /* การ์ดและตารางที่รองรับจอ iPad ไม่ล้นจอ */
+    .card {
+      width: 100%;
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+    }
+
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 0.9rem;
+    }
+
+    thead {
+      background-color: #f9fafb;
+      border-bottom: 2px solid #e5e7eb;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid #f3f4f6;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+
+    th {
+      font-weight: 700;
+      color: #374151;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover {
+      background-color: #f9fafb;
+    }
+
+    /* กำหนดสัดส่วนคอลัมน์ให้พอดีกับจอ iPad (768px - 1024px) */
+    th.col-id, td.col-id {
+      width: 10%;
+      white-space: nowrap;
+      color: #6b7280;
+    }
+
+    th.col-item, td.col-item {
+      width: 28%;
+      font-weight: 500;
+    }
+
+    th.col-borrower, td.col-borrower {
+      width: 24%;
+    }
+
+    th.col-status, td.col-status {
+      width: 16%;
+    }
+
+    th.col-date, td.col-date {
+      width: 22%;
+      color: #4b5563;
+      font-size: 0.85rem;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background-color: #e5e7eb;
+      color: #374151;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .status-returned {
+      background-color: #dcfce7;
+      color: #166534;
+    }
+
+    .status-borrowed {
+      background-color: #fef3c7;
+      color: #92400e;
+    }
+
+    .status-overdue {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
+
+    .state-row td {
+      text-align: center;
+      padding: 32px 16px;
+      color: #6b7280;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 12px;
+      }
+
+      th, td {
+        padding: 10px 8px;
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title-group">
+        <h1>รายการยืม-คืน (borrow)</h1>
+        <span id="recordCount" class="count-badge">0 รายการ</span>
+      </div>
+      <button id="reloadBtn" class="btn-reload" type="button">รีเฟรชข้อมูล</button>
+    </div>
+
+    <!-- แผงแสดง Error บนหน้าจอ -->
+    <div id="errorPanel" class="error-panel" role="alert" aria-live="polite">
+      <p id="errorTitle" class="error-title">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
+      <pre id="errorDetail" class="error-detail"></pre>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-id">ID</th>
+              <th class="col-item">รายการ (item)</th>
+              <th class="col-borrower">ผู้ยืม (borrower)</th>
+              <th class="col-status">สถานะ (status)</th>
+              <th class="col-date">วันที่สร้าง (created_at)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr class="state-row">
+              <td colspan="5">กำลังโหลดข้อมูล...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_REST_URL = "https://cllvkffarkvfpfoscjzg.supabase.co/rest/v1/";
+    const SUPABASE_PUBLIC_KEY = "sb_publishable_ROIcd84ZTkvdGgvmBZFAjg_qFGdZYJF";
+    const TABLE_NAME = "borrow";
+
+    const tableBody = document.getElementById("tableBody");
+    const recordCount = document.getElementById("recordCount");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const errorPanel = document.getElementById("errorPanel");
+    const errorTitle = document.getElementById("errorTitle");
+    const errorDetail = document.getElementById("errorDetail");
+
+    function showError(title, detail) {
+      errorTitle.textContent = title;
+      errorDetail.textContent = detail;
+      errorPanel.classList.add("visible");
+    }
+
+    function clearError() {
+      errorPanel.classList.remove("visible");
+      errorTitle.textContent = "";
+      errorDetail.textContent = "";
+    }
+
+    function formatDate(value) {
+      if (!value) return "-";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString("th-TH", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getStatusClass(status) {
+      const text = String(status ?? "").trim().toLowerCase();
+      if (text.includes("คืน") || text === "returned" || text === "done" || text === "completed") {
+        return "status-pill status-returned";
+      }
+      if (text.includes("เกิน") || text === "overdue" || text === "late") {
+        return "status-pill status-overdue";
+      }
+      if (text.includes("ยืม") || text === "borrowed" || text === "active" || text === "pending") {
+        return "status-pill status-borrowed";
+      }
+      return "status-pill";
+    }
+
+    function renderMessageRow(message) {
+      tableBody.innerHTML = "";
+      const tr = document.createElement("tr");
+      tr.className = "state-row";
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.textContent = message;
+      tr.appendChild(td);
+      tableBody.appendChild(tr);
+    }
+
+    function renderRows(rows) {
+      recordCount.textContent = `${rows.length} รายการ`;
+
+      if (!rows.length) {
+        renderMessageRow("ยังไม่มีข้อมูลในตาราง borrow");
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+
+        const tdId = document.createElement("td");
+        tdId.className = "col-id";
+        tdId.textContent = row.id ?? "-";
+
+        const tdItem = document.createElement("td");
+        tdItem.className = "col-item";
+        tdItem.textContent = row.item ?? "-";
+
+        const tdBorrower = document.createElement("td");
+        tdBorrower.className = "col-borrower";
+        tdBorrower.textContent = row.borrower ?? "-";
+
+        const tdStatus = document.createElement("td");
+        tdStatus.className = "col-status";
+        const pill = document.createElement("span");
+        pill.className = getStatusClass(row.status);
+        pill.textContent = row.status ?? "-";
+        tdStatus.appendChild(pill);
+
+        const tdDate = document.createElement("td");
+        tdDate.className = "col-date";
+        tdDate.textContent = formatDate(row.created_at);
+
+        tr.append(tdId, tdItem, tdBorrower, tdStatus, tdDate);
+        fragment.appendChild(tr);
+      });
+
+      tableBody.innerHTML = "";
+      tableBody.appendChild(fragment);
+    }
+
+    async function fetchBorrowList() {
+      clearError();
+      reloadBtn.disabled = true;
+      reloadBtn.textContent = "กำลังโหลด...";
+      renderMessageRow("กำลังโหลดข้อมูล...");
+
+      const baseUrl = SUPABASE_REST_URL.replace(/\/+$/, "");
+      const endpoint = `${baseUrl}/${TABLE_NAME}?select=id,item,borrower,status,created_at&order=created_at.desc`;
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "GET",
+          headers: {
+            "apikey": SUPABASE_PUBLIC_KEY,
+            "Accept": "application/json"
+          }
+        });
+
+        const rawText = await response.text();
+        let data = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          const detail = data
+            ? JSON.stringify(data, null, 2)
+            : rawText || "ไม่มีรายละเอียดเพิ่มเติมจากเซิร์ฟเวอร์";
+          throw new Error(`HTTP ${response.status} ${response.statusText}\n${detail}`);
+        }
+
+        if (!Array.isArray(data)) {
+          throw new Error(`รูปแบบข้อมูลที่ได้รับไม่ใช่รายการ (Array):\n${rawText}`);
+        }
+
+        renderRows(data);
+      } catch (err) {
+        recordCount.textContent = "0 รายการ";
+        renderMessageRow("ไม่สามารถโหลดข้อมูลได้");
+        showError(
+          "ไม่สามารถดึงข้อมูลจากตาราง borrow ได้",
+          `${err.message}\n\nEndpoint: ${endpoint}`
+        );
+      } finally {
+        reloadBtn.disabled = false;
+        reloadBtn.textContent = "รีเฟรชข้อมูล";
+      }
+    }
+
+    reloadBtn.addEventListener("click", fetchBorrowList);
+    document.addEventListener("DOMContentLoaded", fetchBorrowList);
+  </script>
+</body>
+</html>

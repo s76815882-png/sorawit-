@@ -427,5 +427,6 @@
     reloadBtn.addEventListener("click", fetchBorrowList);
     document.addEventListener("DOMContentLoaded", fetchBorrowList);
   </script>
+
 </body>
 </html>
